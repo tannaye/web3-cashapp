@@ -1,0 +1,27 @@
+{
+    "compilerOptions": {
+        "target": "es2022",
+        "useDefineForClassFields": false,
+        "module": "commonjs",
+        "esModuleInterop": true,
+        "forceConsistentCasingInFileNames": true,
+        "strict": true,
+        "skipLibCheck": true,
+        "baseUrl": "src",
+        "paths": {
+            "@/*": ["*"],
+            "@domain/*": ["domain/*"],
+            "@infra/*": ["infrastructure/*"],
+            "@use-cases/*": ["use-cases/*"],
+            "@adapters/*": ["adapters/*"],
+            "@main/*": ["main/*"]
+        },
+        "rootDirs": ["src"],
+        "sourceMap": true,
+        "outDir": "dist",
+        "moduleResolution": "node",
+        "allowJs": true
+    },
+    "include": ["src", "tests"],
+    "exclude": []
+}

@@ -1,0 +1,31 @@
+# Render Blueprint — https://render.com/docs/blueprint-spec
+# Deploys the API as a single free web service (HTTP + Socket.IO + BullMQ
+# worker share one process). Pair with MongoDB Atlas M0 and Redis Cloud free.
+services:
+    - type: web
+      name: solana-cashapp-api
+      runtime: node
+      plan: free
+      buildCommand: npm ci --include=dev && npm run build
+      startCommand: npm start
+      healthCheckPath: /health
+      envVars:
+          - key: NODE_ENV
+            value: production
+          - key: APP_NAME
+            value: Solana Cash App
+          - key: JWT_SECRET
+            generateValue: true
+          # AES-256-GCM key — 64 hex chars: `openssl rand -hex 32`
+          - key: ENCRYPTION_KEY
+            sync: false
+          # mongodb+srv://... from MongoDB Atlas
+          - key: MONGO_URI
+            sync: false
+          # rediss://default:<password>@<host>:<port> from Redis Cloud
+          - key: REDIS_URI
+            sync: false
+          - key: SOLANA_RPC_URL
+            value: https://api.devnet.solana.com
+          - key: SOLANA_CLUSTER
+            value: devnet

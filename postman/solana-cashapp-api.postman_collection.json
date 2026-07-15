@@ -1,0 +1,1643 @@
+{
+    "info": {
+        "name": "Solana Cash App API",
+        "description": "Non-custodial Solana wallet backend — wallet-signature auth, chat, in-chat payments (SOL/USDC/USDT), on-chain transaction verification, and realtime events over Socket.IO.\n\n**Non-custodial:** the backend never stores mnemonics, seed phrases, or private keys. Clients sign everything locally; the backend only verifies signatures and on-chain transfers.\n\n**Socket.IO:** connect on the same host with `auth: { token, api_token }`. Client events: `join_chat`, `leave_chat`, `typing`, `stop_typing`. Server events: `new_message`, `message_edited`, `message_deleted`, `message_read`, `payment_request`, `payment_updated`, `presence_updated`.\n\n---\n\n## Getting started\n1. Set `wallet_address` in the collection variables.\n2. Run **Auth → Request a sign-in challenge** — the nonce + message are captured automatically.\n3. Sign `challenge_message` with your wallet (ed25519, base58 output) and paste it into the `signature` variable.\n4. Run **Auth → Verify a signed challenge and sign in** — the token trio is captured automatically; every authenticated request then just works.\n5. Tokens expiring? Run **Auth → Rotate a refresh token**.",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "item": [
+        {
+            "name": "Auth",
+            "item": [
+                {
+                    "name": "Request a sign-in challenge",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/auth/challenge",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "auth",
+                                "challenge"
+                            ]
+                        },
+                        "description": "Request a sign-in challenge\n\nReturns a nonce + human-readable message the wallet must sign. Challenges are single-use and expire after a few minutes.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"wallet_address\": \"4Nd1mYQFsVh4nN2K5xU8DfbP7uKQhXWn3sT9YbGmC2Pz\"\n}"
+                        }
+                    },
+                    "response": [],
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "const data = pm.response.json().data;",
+                                    "if (data && data.nonce) {",
+                                    "    pm.collectionVariables.set(\"challenge_nonce\", data.nonce);",
+                                    "    pm.collectionVariables.set(\"challenge_message\", data.message);",
+                                    "    console.log(\"Saved challenge — sign `challenge_message` with your wallet, then run Verify\");",
+                                    "}"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Verify a signed challenge and sign in",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/auth/verify",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "auth",
+                                "verify"
+                            ]
+                        },
+                        "description": "Verify a signed challenge and sign in\n\nVerifies the ed25519 signature over the challenge message. Creates the user on first sign-in and issues the token trio.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"wallet_address\": \"{{wallet_address}}\",\n    \"signature\": \"{{signature}}\",\n    \"nonce\": \"{{challenge_nonce}}\"\n}"
+                        }
+                    },
+                    "response": [],
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "const data = pm.response.json().data;",
+                                    "if (data && data.token) {",
+                                    "    pm.collectionVariables.set(\"token\", data.token);",
+                                    "    pm.collectionVariables.set(\"api_token\", data.api_token);",
+                                    "    pm.collectionVariables.set(\"refresh_token\", data.refresh_token);",
+                                    "    console.log(\"Saved token trio to collection variables\");",
+                                    "}"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Rotate a refresh token",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/auth/refresh",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "auth",
+                                "refresh"
+                            ]
+                        },
+                        "description": "Rotate a refresh token\n\nExchanges a single-use refresh token for a fresh token trio. The old refresh token is revoked.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"refresh_token\": \"{{refresh_token}}\"\n}"
+                        }
+                    },
+                    "response": [],
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "const data = pm.response.json().data;",
+                                    "if (data && data.token) {",
+                                    "    pm.collectionVariables.set(\"token\", data.token);",
+                                    "    pm.collectionVariables.set(\"api_token\", data.api_token);",
+                                    "    pm.collectionVariables.set(\"refresh_token\", data.refresh_token);",
+                                    "    console.log(\"Saved token trio to collection variables\");",
+                                    "}"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Log out",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "x-api-token",
+                                "value": "{{api_token}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/auth/logout",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "auth",
+                                "logout"
+                            ]
+                        },
+                        "description": "Log out\n\nRevokes the caller's API token."
+                    },
+                    "response": []
+                }
+            ]
+        },
+        {
+            "name": "Users",
+            "item": [
+                {
+                    "name": "Get my profile",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "x-api-token",
+                                "value": "{{api_token}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/users/me",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "users",
+                                "me"
+                            ]
+                        },
+                        "description": "Get my profile"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Update my profile",
+                    "request": {
+                        "method": "PATCH",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "x-api-token",
+                                "value": "{{api_token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/users/profile",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "users",
+                                "profile"
+                            ]
+                        },
+                        "description": "Update my profile\n\nUsernames are lowercased and must be unique (3-20 chars, a-z, 0-9, underscore).",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"username\": \"satoshi_01\",\n    \"display_name\": \"Satoshi\",\n    \"bio\": \"gm\"\n}"
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Search users",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "x-api-token",
+                                "value": "{{api_token}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/users/search?q=&page=&limit=",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "users",
+                                "search"
+                            ],
+                            "query": [
+                                {
+                                    "key": "q",
+                                    "value": "",
+                                    "description": "Search term (min 2 chars)",
+                                    "disabled": true
+                                },
+                                {
+                                    "key": "page",
+                                    "value": "1",
+                                    "description": "Page number (1-based)",
+                                    "disabled": true
+                                },
+                                {
+                                    "key": "limit",
+                                    "value": "20",
+                                    "description": "Items per page",
+                                    "disabled": true
+                                }
+                            ]
+                        },
+                        "description": "Search users\n\nMatches username and display name. Excludes the caller and inactive accounts."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Get a public profile by username",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "x-api-token",
+                                "value": "{{api_token}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/users/:username",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "users",
+                                ":username"
+                            ],
+                            "variable": [
+                                {
+                                    "key": "username",
+                                    "value": "",
+                                    "description": "Username (case-insensitive)"
+                                }
+                            ]
+                        },
+                        "description": "Get a public profile by username"
+                    },
+                    "response": []
+                }
+            ]
+        },
+        {
+            "name": "Contacts",
+            "item": [
+                {
+                    "name": "List my contacts",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "x-api-token",
+                                "value": "{{api_token}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/contacts?filter=&page=&limit=",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "contacts"
+                            ],
+                            "query": [
+                                {
+                                    "key": "filter",
+                                    "value": "all",
+                                    "description": "Which contacts to list",
+                                    "disabled": true
+                                },
+                                {
+                                    "key": "page",
+                                    "value": "1",
+                                    "description": "Page number (1-based)",
+                                    "disabled": true
+                                },
+                                {
+                                    "key": "limit",
+                                    "value": "20",
+                                    "description": "Items per page",
+                                    "disabled": true
+                                }
+                            ]
+                        },
+                        "description": "List my contacts"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Add a contact",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "x-api-token",
+                                "value": "{{api_token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/contacts",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "contacts"
+                            ]
+                        },
+                        "description": "Add a contact",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"user_id\": \"665f1c2ab79e2d0012345678\"\n}"
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Block a user",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "x-api-token",
+                                "value": "{{api_token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/contacts/block",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "contacts",
+                                "block"
+                            ]
+                        },
+                        "description": "Block a user\n\nWorks on strangers too — creates the contact row with is_blocked=true.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"user_id\": \"\"\n}"
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Unblock a user",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "x-api-token",
+                                "value": "{{api_token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/contacts/unblock",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "contacts",
+                                "unblock"
+                            ]
+                        },
+                        "description": "Unblock a user",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"user_id\": \"\"\n}"
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Remove a contact",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "x-api-token",
+                                "value": "{{api_token}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/contacts/:id",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "contacts",
+                                ":id"
+                            ],
+                            "variable": [
+                                {
+                                    "key": "id",
+                                    "value": "",
+                                    "description": "Contact document id"
+                                }
+                            ]
+                        },
+                        "description": "Remove a contact"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Favorite / unfavorite a contact",
+                    "request": {
+                        "method": "PATCH",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "x-api-token",
+                                "value": "{{api_token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/contacts/:id/favorite",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "contacts",
+                                ":id",
+                                "favorite"
+                            ],
+                            "variable": [
+                                {
+                                    "key": "id",
+                                    "value": "",
+                                    "description": "Contact document id"
+                                }
+                            ]
+                        },
+                        "description": "Favorite / unfavorite a contact\n\nOmit the body to toggle; pass { favorite } to set explicitly.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"favorite\": false\n}"
+                        }
+                    },
+                    "response": []
+                }
+            ]
+        },
+        {
+            "name": "Chats",
+            "item": [
+                {
+                    "name": "List my chats",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "x-api-token",
+                                "value": "{{api_token}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/chats?page=&limit=",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "chats"
+                            ],
+                            "query": [
+                                {
+                                    "key": "page",
+                                    "value": "1",
+                                    "description": "Page number (1-based)",
+                                    "disabled": true
+                                },
+                                {
+                                    "key": "limit",
+                                    "value": "20",
+                                    "description": "Items per page",
+                                    "disabled": true
+                                }
+                            ]
+                        },
+                        "description": "List my chats\n\nMost recent activity first, with the other participant's profile, last-message preview, and my unread count."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Open a chat with another user",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "x-api-token",
+                                "value": "{{api_token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/chats",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "chats"
+                            ]
+                        },
+                        "description": "Open a chat with another user\n\nReturns 201 when newly created, 200 with the existing chat when the pair already has one.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"user_id\": \"665f1c2ab79e2d0012345678\"\n}"
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Get a chat",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "x-api-token",
+                                "value": "{{api_token}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/chats/:id",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "chats",
+                                ":id"
+                            ],
+                            "variable": [
+                                {
+                                    "key": "id",
+                                    "value": "",
+                                    "description": "Chat id"
+                                }
+                            ]
+                        },
+                        "description": "Get a chat"
+                    },
+                    "response": []
+                }
+            ]
+        },
+        {
+            "name": "Messages",
+            "item": [
+                {
+                    "name": "Send a message",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "x-api-token",
+                                "value": "{{api_token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/messages",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "messages"
+                            ]
+                        },
+                        "description": "Send a message",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"chat_id\": \"665f1c2ab79e2d0012345678\",\n    \"text\": \"Lunch?\"\n}"
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "List a chat's messages",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "x-api-token",
+                                "value": "{{api_token}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/messages/:chatId?search=&pinned=&page=&limit=",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "messages",
+                                ":chatId"
+                            ],
+                            "query": [
+                                {
+                                    "key": "search",
+                                    "value": "",
+                                    "description": "Text search term",
+                                    "disabled": true
+                                },
+                                {
+                                    "key": "pinned",
+                                    "value": "",
+                                    "description": "Only pinned messages",
+                                    "disabled": true
+                                },
+                                {
+                                    "key": "page",
+                                    "value": "1",
+                                    "description": "Page number",
+                                    "disabled": true
+                                },
+                                {
+                                    "key": "limit",
+                                    "value": "30",
+                                    "description": "Items per page",
+                                    "disabled": true
+                                }
+                            ],
+                            "variable": [
+                                {
+                                    "key": "chatId",
+                                    "value": "",
+                                    "description": "Chat id"
+                                }
+                            ]
+                        },
+                        "description": "List a chat's messages\n\nNewest first. `search` filters by text; `pinned=true` lists pinned messages only."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Mark a chat as read",
+                    "request": {
+                        "method": "PATCH",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "x-api-token",
+                                "value": "{{api_token}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/messages/:chatId/read",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "messages",
+                                ":chatId",
+                                "read"
+                            ],
+                            "variable": [
+                                {
+                                    "key": "chatId",
+                                    "value": "",
+                                    "description": "Chat id"
+                                }
+                            ]
+                        },
+                        "description": "Mark a chat as read\n\nStamps read receipts on the other side's messages and resets my unread counter."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Edit a message (sender only)",
+                    "request": {
+                        "method": "PATCH",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "x-api-token",
+                                "value": "{{api_token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/messages/:id",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "messages",
+                                ":id"
+                            ],
+                            "variable": [
+                                {
+                                    "key": "id",
+                                    "value": "",
+                                    "description": "Message id"
+                                }
+                            ]
+                        },
+                        "description": "Edit a message (sender only)",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"text\": \"\"\n}"
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Delete a message",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "x-api-token",
+                                "value": "{{api_token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/messages/:id",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "messages",
+                                ":id"
+                            ],
+                            "variable": [
+                                {
+                                    "key": "id",
+                                    "value": "",
+                                    "description": "Message id"
+                                }
+                            ]
+                        },
+                        "description": "Delete a message\n\n`for_everyone: true` tombstones the message for both sides (sender only); default hides it for me.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"for_everyone\": false\n}"
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "React to a message",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "x-api-token",
+                                "value": "{{api_token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/messages/:id/reactions",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "messages",
+                                ":id",
+                                "reactions"
+                            ],
+                            "variable": [
+                                {
+                                    "key": "id",
+                                    "value": "",
+                                    "description": "Message id"
+                                }
+                            ]
+                        },
+                        "description": "React to a message\n\nOne reaction per user — reacting again replaces the previous emoji.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"emoji\": \"🔥\"\n}"
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Remove my reaction",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "x-api-token",
+                                "value": "{{api_token}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/messages/:id/reactions",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "messages",
+                                ":id",
+                                "reactions"
+                            ],
+                            "variable": [
+                                {
+                                    "key": "id",
+                                    "value": "",
+                                    "description": "Message id"
+                                }
+                            ]
+                        },
+                        "description": "Remove my reaction"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Pin / unpin a message",
+                    "request": {
+                        "method": "PATCH",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "x-api-token",
+                                "value": "{{api_token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/messages/:id/pin",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "messages",
+                                ":id",
+                                "pin"
+                            ],
+                            "variable": [
+                                {
+                                    "key": "id",
+                                    "value": "",
+                                    "description": "Message id"
+                                }
+                            ]
+                        },
+                        "description": "Pin / unpin a message\n\nOmit the body to toggle; pass { pinned } to set explicitly.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"pinned\": false\n}"
+                        }
+                    },
+                    "response": []
+                }
+            ]
+        },
+        {
+            "name": "Payments",
+            "item": [
+                {
+                    "name": "Request money in a chat",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "x-api-token",
+                                "value": "{{api_token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/payments/request",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "payments",
+                                "request"
+                            ]
+                        },
+                        "description": "Request money in a chat\n\nCreates a pending payment request (expires after PAYMENT_REQUEST_TTL_MINUTES) and drops a payment card message into the chat.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"chat_id\": \"665f1c2ab79e2d0012345678\",\n    \"amount\": 25,\n    \"token\": \"USDC\",\n    \"note\": \"Lunch\"\n}"
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Record a direct payment",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "x-api-token",
+                                "value": "{{api_token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/payments/send",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "payments",
+                                "send"
+                            ]
+                        },
+                        "description": "Record a direct payment\n\nNon-custodial flow: the client builds, signs, and submits the transaction, then reports the signature. The backend verifies the transfer on-chain (sender signed, receiver credited with the amount) before recording it.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"chat_id\": \"665f1c2ab79e2d0012345678\",\n    \"signature\": \"5wHu1qwD5Nzq9d4kVoKKkYcxTWc2Aem2cvvhCPvx9Q7Wy4xg3PfMYjbSCcBQ8jyDgAQFV7nWQ6tW1Lu3AcDhrM1p\",\n    \"amount\": 25,\n    \"token\": \"USDC\",\n    \"note\": \"Lunch\"\n}"
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Get a payment request",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "x-api-token",
+                                "value": "{{api_token}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/payments/:id",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "payments",
+                                ":id"
+                            ],
+                            "variable": [
+                                {
+                                    "key": "id",
+                                    "value": "",
+                                    "description": "Payment request id"
+                                }
+                            ]
+                        },
+                        "description": "Get a payment request\n\nParties only. Stale pending requests are lazily expired on read."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Settle a payment request (payer only)",
+                    "request": {
+                        "method": "PATCH",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "x-api-token",
+                                "value": "{{api_token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/payments/:id/pay",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "payments",
+                                ":id",
+                                "pay"
+                            ],
+                            "variable": [
+                                {
+                                    "key": "id",
+                                    "value": "",
+                                    "description": "Payment request id"
+                                }
+                            ]
+                        },
+                        "description": "Settle a payment request (payer only)\n\nVerifies the reported transaction on-chain (payer → requester, exact token and at least the requested amount, block time after the request), records it, and atomically flips the request to paid.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"signature\": \"\"\n}"
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Reject a payment request (payer only)",
+                    "request": {
+                        "method": "PATCH",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "x-api-token",
+                                "value": "{{api_token}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/payments/:id/reject",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "payments",
+                                ":id",
+                                "reject"
+                            ],
+                            "variable": [
+                                {
+                                    "key": "id",
+                                    "value": "",
+                                    "description": "Payment request id"
+                                }
+                            ]
+                        },
+                        "description": "Reject a payment request (payer only)"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Cancel a payment request (requester only)",
+                    "request": {
+                        "method": "PATCH",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "x-api-token",
+                                "value": "{{api_token}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/payments/:id/cancel",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "payments",
+                                ":id",
+                                "cancel"
+                            ],
+                            "variable": [
+                                {
+                                    "key": "id",
+                                    "value": "",
+                                    "description": "Payment request id"
+                                }
+                            ]
+                        },
+                        "description": "Cancel a payment request (requester only)"
+                    },
+                    "response": []
+                }
+            ]
+        },
+        {
+            "name": "Transactions",
+            "item": [
+                {
+                    "name": "List my transactions",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "x-api-token",
+                                "value": "{{api_token}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/transactions?direction=&token=&page=&limit=",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "transactions"
+                            ],
+                            "query": [
+                                {
+                                    "key": "direction",
+                                    "value": "",
+                                    "description": "Filter by my role",
+                                    "disabled": true
+                                },
+                                {
+                                    "key": "token",
+                                    "value": "",
+                                    "description": "Filter by asset",
+                                    "disabled": true
+                                },
+                                {
+                                    "key": "page",
+                                    "value": "1",
+                                    "description": "Page number (1-based)",
+                                    "disabled": true
+                                },
+                                {
+                                    "key": "limit",
+                                    "value": "20",
+                                    "description": "Items per page",
+                                    "disabled": true
+                                }
+                            ]
+                        },
+                        "description": "List my transactions\n\nMetadata cache of verified on-chain transfers — the blockchain is the source of truth (see explorer_url). Direction and counterparty are resolved for the caller."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Get a transaction by on-chain signature",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "x-api-token",
+                                "value": "{{api_token}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/transactions/:signature",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "transactions",
+                                ":signature"
+                            ],
+                            "variable": [
+                                {
+                                    "key": "signature",
+                                    "value": "",
+                                    "description": "Base58 transaction signature"
+                                }
+                            ]
+                        },
+                        "description": "Get a transaction by on-chain signature\n\nOnly the sender or receiver may view the record."
+                    },
+                    "response": []
+                }
+            ]
+        },
+        {
+            "name": "Notifications",
+            "item": [
+                {
+                    "name": "List my notifications",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "x-api-token",
+                                "value": "{{api_token}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/notifications?unread=&page=&limit=",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "notifications"
+                            ],
+                            "query": [
+                                {
+                                    "key": "unread",
+                                    "value": "",
+                                    "description": "Only unread notifications",
+                                    "disabled": true
+                                },
+                                {
+                                    "key": "page",
+                                    "value": "1",
+                                    "description": "Page number (1-based)",
+                                    "disabled": true
+                                },
+                                {
+                                    "key": "limit",
+                                    "value": "20",
+                                    "description": "Items per page",
+                                    "disabled": true
+                                }
+                            ]
+                        },
+                        "description": "List my notifications"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Mark notifications as read",
+                    "request": {
+                        "method": "PATCH",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "x-api-token",
+                                "value": "{{api_token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/notifications/read",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "notifications",
+                                "read"
+                            ]
+                        },
+                        "description": "Mark notifications as read\n\nPass specific ids, or an empty body to mark everything read.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"ids\": []\n}"
+                        }
+                    },
+                    "response": []
+                }
+            ]
+        },
+        {
+            "name": "Devices",
+            "item": [
+                {
+                    "name": "Register a push token",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "x-api-token",
+                                "value": "{{api_token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/devices/register",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "devices",
+                                "register"
+                            ]
+                        },
+                        "description": "Register a push token\n\nIdempotent — registering the same token twice is a no-op.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"token\": \"fcm-device-token-example\"\n}"
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Unregister a push token",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "x-api-token",
+                                "value": "{{api_token}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/devices/:id",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "devices",
+                                ":id"
+                            ],
+                            "variable": [
+                                {
+                                    "key": "id",
+                                    "value": "",
+                                    "description": "The URL-encoded push token"
+                                }
+                            ]
+                        },
+                        "description": "Unregister a push token"
+                    },
+                    "response": []
+                }
+            ]
+        }
+    ],
+    "variable": [
+        {
+            "key": "baseUrl",
+            "value": "http://localhost:3000/api",
+            "type": "string"
+        },
+        {
+            "key": "wallet_address",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "signature",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "challenge_nonce",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "challenge_message",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "token",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "api_token",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "refresh_token",
+            "value": "",
+            "type": "string"
+        }
+    ]
+}
